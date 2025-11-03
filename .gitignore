@@ -1,0 +1,9 @@
+# Ignore all subdirectories
+*/
+
+# Allow all files in the root (with and without a dot/extension)
+!*.*
+!.*
+
+# Extra: If you have a README without a file extension, you can allow it like this:
+!README

@@ -1,1 +1,0 @@
-# Make_ClusterProcessing_for_Shotcut

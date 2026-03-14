@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 ###
-# This file is part of the project "Make ClusterProcessing for Shotcut"
+# This file is part of ClusterProcessing for Shotcut.
 # Copyright (C) 2025 Rikard Svenningsen
+#
+# Designed by Rikard Svenningsen <ubuntu@svenningsen.dk>
+# Programmed by AI
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -11,12 +14,12 @@
 #
 # This program is distributed in the hope that it will be useful,
 # but WITHOUT ANY WARRANTY; without even the implied warranty of
-# # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 # GNU General Public License for more details.
 #
 # You should have received a copy of the GNU General Public License
-# along with this program. If not, see <https://www.gnu.nu/licenses/>.
-####
+# along with this program. If not, see <https://www.gnu.org/licenses/>.
+###
 
 import os
 import sys
@@ -26,14 +29,9 @@ import tkinter as tk
 from tkinter import filedialog
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
+from data_io import log
 
-def log(message):
-    """Write log messages to console and file."""
-    timestamp = time.strftime("%Y-%m-%d %H:%M:%S")
-    log_message = f"[{timestamp}] {message}"
-    print(log_message)
-    with open("jobhandler.log", "a", encoding="utf-8") as logfile:
-        logfile.write(log_message + "\n")
+VERSION = "0.9.0.0"
 
 def wait_for_file_ready(file_path):
     """Wait until the file is no longer locked."""
@@ -57,10 +55,32 @@ class MLTHandler(FileSystemEventHandler):
             self.callback(event.src_path)
 
 def choose_project_folder():
-    """Let the user choose a folder to monitor."""
+    """Let the user choose a folder to monitor.
+
+    Tries the native zenity dialog first (full double-click support on Linux/GNOME).
+    Falls back to the Tkinter dialog if zenity is not available.
+    """
+    # Native GNOME dialog — double-click navigation works correctly
+    try:
+        result = subprocess.run(
+            ["zenity", "--file-selection", "--directory",
+             "--title", f"Select Project Folder (V. {VERSION})"],
+            capture_output=True, text=True
+        )
+        folder = result.stdout.strip()
+        if folder:
+            return folder
+        if result.returncode == 0:
+            log("❌ No folder selected.")
+        return None
+    except FileNotFoundError:
+        pass  # zenity not installed — fall through to Tkinter
+
+    # Fallback: Tkinter dialog (double-click may not work on all Linux setups)
     root = tk.Tk()
     root.withdraw()
-    folder = filedialog.askdirectory(title="Select Project Folder (V. 0.8.0.0)")
+    folder = filedialog.askdirectory(title=f"Select Project Folder (V. {VERSION})")
+    root.destroy()
     if not folder:
         log("❌ No folder selected.")
         return None
@@ -79,23 +99,11 @@ def on_mlt_detected(mlt_path):
 
         # Find sub-programs in the same directory
         reading_script = os.path.join(script_dir, "readingMLTFileArrayfordel.py")
-        distrib_script = os.path.join(script_dir, "parallel_distributed_mlt_segments.py")
 
         # 1. Run readingMLTFileArrayfordel.py with the MLT path as argument
         log(f"▶️ Running: {reading_script} {mlt_path}")
         subprocess.run([python_exe, reading_script, mlt_path], check=True)
         log("✅ readingMLTFileArrayfordel.py finished.")
-
-        # 2. Find XML file (same name as MLT with _output.xml)
-        xml_path = os.path.splitext(mlt_path)[0] + "_output.xml"
-        if not os.path.exists(xml_path):
-            log(f"❌ XML file not found: {xml_path}")
-            return
-
-        # 3. Run parallel_distributed_mlt_segments.py with both MLT and XML as arguments
-        log(f"▶️ Running: {distrib_script} {mlt_path} {xml_path}")
-        subprocess.run([python_exe, distrib_script, mlt_path, xml_path], check=True)
-        log("✅ parallel_distributed_mlt_segments.py finished.")
 
         log(f"🏁 Full processing of {mlt_path} completed.")
 
